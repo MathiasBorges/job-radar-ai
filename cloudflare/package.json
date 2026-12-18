@@ -1,0 +1,11 @@
+{
+  "name": "job-radar-ai-edge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker + Static Assets for Job Radar AI",
+  "scripts": {
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy"
+  }
+}

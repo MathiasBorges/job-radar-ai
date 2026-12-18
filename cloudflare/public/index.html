@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Job Radar AI — Busca Inteligente de Vagas com BM25+RRF e Gemini</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">JR</span>
+          <div>
+            <strong>Job Radar AI</strong>
+            <span class="brand-sub">Coleta multi-fonte + BM25/RRF + Gemini Interactions API</span>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span id="healthBadge" class="status-pill">Verificando Edge...</span>
+          <a
+            class="repo-link"
+            href="https://github.com/MathiasBorges/job-radar-ai"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="workbench">
+      <aside class="rail" aria-label="Filtros e perfil do candidato">
+        <div class="rail-header">
+          <h1>Radar de Vagas</h1>
+          <p>
+            Consulta em tempo real APIs públicas abertas (Remotive, Jobicy e Arbeitnow), ranqueia por BM25 + RRF e
+            gera análise sob medida para o seu perfil.
+          </p>
+        </div>
+
+        <div class="presets" aria-label="Perfis rápidos">
+          <button type="button" class="preset-btn" data-preset="ai-intern">Estágio Eng. de IA</button>
+          <button type="button" class="preset-btn" data-preset="python-backend">Python Backend</button>
+          <button type="button" class="preset-btn" data-preset="data-sql">Dados &amp; Automação</button>
+        </div>
+
+        <form id="searchForm" class="search-form">
+          <label class="field">
+            <span>Palavras-chave da vaga</span>
+            <input
+              id="keywords"
+              name="keywords"
+              type="text"
+              value="AI Engineer Python"
+              placeholder="Ex.: AI Engineer, Python, LLM, RAG"
+              required
+            />
+          </label>
+
+          <label class="field">
+            <span>Cargo alvo</span>
+            <input id="targetRole" name="targetRole" type="text" value="Estágio em Engenharia de IA" />
+          </label>
+
+          <label class="field">
+            <span>Suas habilidades (separadas por vírgula)</span>
+            <textarea id="skills" name="skills" rows="3">python, sql, docker, pytest, fastapi, rag, mcp, llm, git</textarea>
+          </label>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Senioridade</span>
+              <select id="seniority" name="seniority">
+                <option value="qualquer" selected>Qualquer</option>
+                <option value="estagio">Estágio</option>
+                <option value="junior">Júnior</option>
+                <option value="pleno">Pleno</option>
+                <option value="senior">Sênior</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Limite</span>
+              <select id="limit" name="limit">
+                <option value="6">6 vagas</option>
+                <option value="10" selected>10 vagas</option>
+                <option value="15">15 vagas</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="checkbox-field">
+            <input id="remoteOnly" type="checkbox" checked />
+            <span>Priorizar vagas remotas</span>
+          </label>
+
+          <label class="checkbox-field">
+            <input id="useAi" type="checkbox" checked />
+            <span>Gerar análise personalizada e recomendações (Gemini API + guardrails)</span>
+          </label>
+
+          <details class="key-drawer">
+            <summary>Chave Gemini API própria (opcional)</summary>
+            <p class="drawer-note">
+              Se o Worker já tiver <code>GEMINI_API_KEY</code> configurada como Secret, não precisa preencher. Caso
+              contrário, você pode testar com sua chave temporariamente (enviada apenas no cabeçalho da requisição, nunca
+              armazenada).
+            </p>
+            <input
+              id="customGeminiKey"
+              type="password"
+              autocomplete="off"
+              placeholder="AIza... (opcional)"
+            />
+          </details>
+
+          <button id="submitBtn" type="submit" class="primary-btn">Buscar e analisar vagas</button>
+        </form>
+      </aside>
+
+      <section class="results-pane" aria-live="polite">
+        <div id="telemetryBar" class="telemetry-bar hidden">
+          <div class="telemetry-metrics">
+            <div><span class="t-label">Coletadas</span><strong id="mFetched">0</strong></div>
+            <div><span class="t-label">Únicas</span><strong id="mUnique">0</strong></div>
+            <div><span class="t-label">Modo de análise</span><strong id="mMode">—</strong></div>
+            <div><span class="t-label">Latência total</span><strong id="mLatency">0 ms</strong></div>
+          </div>
+          <div id="sourcePills" class="source-pills"></div>
+        </div>
+
+        <div id="emptyState" class="empty-state">
+          <h2>Pronto para rastrear oportunidades reais</h2>
+          <p>
+            Escolha um perfil rápido ou digite suas palavras-chave à esquerda e clique em
+            <strong>Buscar e analisar vagas</strong>. O Cloudflare Worker consulta as fontes em paralelo, aplica
+            deduplicação canônica, calcula BM25 + RRF e produz recomendações auditáveis.
+          </p>
+          <div class="architecture-strip">
+            <div><strong>1. Coleta Edge</strong><span>Remotive, Jobicy e Arbeitnow em paralelo com timeout isolado.</span></div>
+            <div><strong>2. Busca Híbrida</strong><span>BM25 léxico + cobertura de skills fundidos por Reciprocal Rank Fusion.</span></div>
+            <div><strong>3. Gemini + Guardrails</strong><span>Resumo personalizado em PT-BR com trava determinística contra skills inventadas.</span></div>
+          </div>
+        </div>
+
+        <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+        <div id="resultsList" class="results-list"></div>
+      </section>
+    </main>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
